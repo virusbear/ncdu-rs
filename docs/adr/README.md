@@ -20,6 +20,8 @@ ADRs are reviewed with the code changes they describe. The project follows [Goog
 | [0002](0002-arena-vector-filesystem-tree.md) | Arena/vector filesystem tree | Accepted |
 | [0003](0003-event-driven-terminal-rendering.md) | Event-driven terminal rendering | Accepted |
 | [0004](0004-quantile-based-disk-size-coloring.md) | Quantile-based disk-size coloring | Accepted |
+| [0005](0005-adopt-google-rust-style-guide.md) | Adopt Google Rust Style Guide | Accepted |
+| [0006](0006-evaluate-string-deduplication.md) | Evaluate string deduplication | Accepted |
 
 ## Format
 

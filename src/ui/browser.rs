@@ -313,7 +313,6 @@ fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
     } else {
         Line::from(vec![
             Span::styled(" [?]Help ", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
-            Span::styled("[Enter]Open ", Style::default().fg(Color::White)),
             Span::styled("[Bksp/h]Up ", Style::default().fg(Color::White)),
             Span::styled("[d]Delete ", Style::default().fg(Color::LightRed)),
             Span::styled("[i]Info ", Style::default().fg(Color::White)),

@@ -26,3 +26,4 @@ Architectural intent and trade-offs are reviewable alongside code and remain dis
 
 - [ADR process](README.md)
 - [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html)
+- [ADR-0005: Adopt Google Rust Style Guide](0005-adopt-google-rust-style-guide.md)

@@ -25,3 +25,4 @@ The representation minimizes per-entry allocation overhead, improves cache local
 
 - [`src/tree.rs`](../../src/tree.rs)
 - [`README.md`](../../README.md)
+- [ADR-0006: Evaluate string deduplication](0006-evaluate-string-deduplication.md)

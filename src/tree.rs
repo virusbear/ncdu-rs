@@ -72,7 +72,7 @@ impl StringArena {
     }
 }
 
-/// A compact filesystem node (40 bytes on 64-bit platforms).
+/// A compact filesystem node (48 bytes on 64-bit platforms).
 #[derive(Debug, Clone, Copy)]
 #[repr(C)]
 pub struct FsNode {
@@ -373,5 +373,50 @@ mod tests {
         let (mem_after, _) = tree.memory_usage();
         assert!(mem_after <= mem_before);
         assert_eq!(tree.nodes.capacity(), tree.nodes.len());
+    }
+
+    #[test]
+    fn test_fs_node_size() {
+        assert_eq!(
+            std::mem::size_of::<FsNode>(),
+            48,
+            "FsNode memory layout must be exactly 48 bytes"
+        );
+    }
+
+    #[test]
+    fn test_string_arena_operations_and_clamping() {
+        let mut arena = StringArena::new();
+        let (off1, len1) = arena.add("first_file.rs");
+        let (off2, len2) = arena.add("second_file.rs");
+
+        assert_eq!(arena.get(off1, len1), "first_file.rs");
+        assert_eq!(arena.get(off2, len2), "second_file.rs");
+        assert_eq!(arena.get(u32::MAX, 10), "");
+
+        // Multibyte UTF-8 string handling
+        let unicode_name = "🦀_file_äöü_日本語.txt";
+        let (off_u, len_u) = arena.add(unicode_name);
+        assert_eq!(arena.get(off_u, len_u), unicode_name);
+
+        // Clamping ASCII string at u16::MAX (65,535 bytes)
+        let long_ascii = "a".repeat(70_000);
+        let (off_long, len_long) = arena.add(&long_ascii);
+        assert_eq!(len_long, u16::MAX);
+        assert_eq!(arena.get(off_long, len_long).len(), u16::MAX as usize);
+
+        // Clamping multibyte UTF-8 string at byte boundary:
+        // 'é' is 2 bytes (0xC3, 0xA9). Slicing at 65,535 bytes cuts through a character boundary,
+        // resulting in invalid UTF-8 at the boundary, which arena.get() safely converts to "<invalid utf8>".
+        let long_multibyte = "é".repeat(40_000); // 80,000 bytes
+        let (off_mb, len_mb) = arena.add(&long_multibyte);
+        assert_eq!(len_mb, u16::MAX);
+        assert_eq!(arena.get(off_mb, len_mb), "<invalid utf8>");
+
+        // Shrink capacity
+        let cap_before = arena.bytes_allocated();
+        arena.shrink_to_fit();
+        let cap_after = arena.bytes_allocated();
+        assert!(cap_after <= cap_before);
     }
 }

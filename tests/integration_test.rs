@@ -164,12 +164,19 @@ fn test_ui_rendering_and_help_modal() {
     let buffer = terminal.backend().buffer();
     let content = format!("{:?}", buffer);
 
-    // Verify footer does NOT contain [g]Graph
+    // Verify footer does NOT contain [g]Graph or [Enter]Open
     assert!(!content.contains("[g]Graph"), "Footer should not contain [g]Graph");
-    // Verify footer contains [?]Help, [s]Sort, [a]Apparent, [q]Quit
-    assert!(content.contains("[?]Help"));
-    assert!(content.contains("[s]Sort"));
-    assert!(content.contains("[a]Apparent"));
+    assert!(!content.contains("[Enter]Open"), "Footer should not contain [Enter]Open");
+    // Verify footer contains essential shortcut hints
+    assert!(content.contains("[?]Help"), "Footer must contain [?]Help");
+    assert!(content.contains("[Bksp/h]Up"), "Footer must contain [Bksp/h]Up");
+    assert!(content.contains("[d]Delete"), "Footer must contain [d]Delete");
+    assert!(content.contains("[i]Info"), "Footer must contain [i]Info");
+    assert!(content.contains("[s]Sort"), "Footer must contain [s]Sort");
+    assert!(content.contains("[a]Apparent"), "Footer must contain [a]Apparent");
+    assert!(content.contains("[/]Filter"), "Footer must contain [/]Filter");
+    assert!(content.contains("[b]Shell"), "Footer must contain [b]Shell");
+    assert!(content.contains("[q]Quit"), "Footer must contain [q]Quit");
 
     // Open Help Modal and draw
     app.modal = ncdu_rs::app::ModalState::Help;
@@ -177,9 +184,13 @@ fn test_ui_rendering_and_help_modal() {
     let help_buffer = terminal.backend().buffer();
     let help_content = format!("{:?}", help_buffer);
 
-    // Verify help modal contains keybinding for color mode and graph cycle
+    // Verify help modal contains keybinding for color mode, graph cycle, and directory entry
     assert!(help_content.contains("Toggle color mode"), "Help modal should document color mode toggle");
     assert!(help_content.contains("Cycle graph mode"), "Help modal should document graph mode cycling");
+    assert!(
+        help_content.contains("Enter / → / l") && help_content.contains("Enter directory"),
+        "Help modal should document Enter / → / l for directory entry"
+    );
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
