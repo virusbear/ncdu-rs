@@ -1,4 +1,4 @@
-use crate::format::GraphMode;
+use crate::format::{ColorMode, GraphMode};
 use crate::scanner::{ScanOptions, ScanStats, ScannerHandle, start_scan};
 use crate::tree::{FsTree, NodeId};
 use regex::Regex;
@@ -98,6 +98,7 @@ pub struct App {
     pub sort_order: SortOrder,
     pub apparent_size_mode: bool,
     pub graph_mode: GraphMode,
+    pub color_mode: ColorMode,
 
     pub filter_text: String,
     pub active_items: Vec<DirEntry>,
@@ -111,6 +112,7 @@ pub struct App {
 impl App {
     pub fn new(root_path: PathBuf, scan_options: ScanOptions) -> Self {
         let apparent = scan_options.apparent_size_default;
+        let color_mode = scan_options.color_mode;
         let mut app = Self {
             mode: AppMode::Scanning,
             tree: None,
@@ -123,6 +125,7 @@ impl App {
             sort_order: SortOrder::Descending,
             apparent_size_mode: apparent,
             graph_mode: GraphMode::Hash,
+            color_mode,
             filter_text: String::new(),
             active_items: Vec::new(),
             modal: ModalState::None,
@@ -143,24 +146,23 @@ impl App {
     }
 
     pub fn tick(&mut self) {
-        if self.mode == AppMode::Scanning {
-            if let Some(handle) = &self.scanner_handle {
-                if let Some(tree) = handle.try_recv_tree() {
-                    self.tree = Some(tree);
-                    self.mode = AppMode::Browsing;
-                    self.scanner_handle = None;
-                    self.current_dir = NodeId::ROOT;
-                    self.selected_index = 0;
-                    self.update_active_items();
-                }
-            }
+        if self.mode == AppMode::Scanning
+            && let Some(handle) = &self.scanner_handle
+            && let Some(tree) = handle.try_recv_tree()
+        {
+            self.tree = Some(tree);
+            self.mode = AppMode::Browsing;
+            self.scanner_handle = None;
+            self.current_dir = NodeId::ROOT;
+            self.selected_index = 0;
+            self.update_active_items();
         }
 
         // Clear expired status messages after 4 seconds
-        if let Some((_, timestamp)) = self.status_message {
-            if timestamp.elapsed().as_secs() >= 4 {
-                self.status_message = None;
-            }
+        if let Some((_, timestamp)) = self.status_message
+            && timestamp.elapsed().as_secs() >= 4
+        {
+            self.status_message = None;
         }
     }
 
@@ -236,7 +238,7 @@ impl App {
         let is_root = self.current_dir == NodeId::ROOT
             || tree
                 .get_node(self.current_dir)
-                .map_or(true, |n| n.parent == crate::tree::INVALID_INDEX);
+                .is_none_or(|n| n.parent == crate::tree::INVALID_INDEX);
 
         if is_root {
             self.active_items = children.into_iter().map(DirEntry::Node).collect();
@@ -329,13 +331,13 @@ impl App {
             self.update_active_items();
         } else {
             // Check if current_dir has a parent in tree
-            if let Some(curr_node) = tree.get_node(self.current_dir) {
-                if curr_node.parent != crate::tree::INVALID_INDEX {
-                    self.current_dir = NodeId(curr_node.parent);
-                    self.selected_index = 0;
-                    self.filter_text.clear();
-                    self.update_active_items();
-                }
+            if let Some(curr_node) = tree.get_node(self.current_dir)
+                && curr_node.parent != crate::tree::INVALID_INDEX
+            {
+                self.current_dir = NodeId(curr_node.parent);
+                self.selected_index = 0;
+                self.filter_text.clear();
+                self.update_active_items();
             }
         }
     }
@@ -359,6 +361,18 @@ impl App {
             self.set_status("Displaying: Apparent Size");
         } else {
             self.set_status("Displaying: Disk Usage");
+        }
+    }
+
+    pub fn toggle_color_mode(&mut self) {
+        self.color_mode = self.color_mode.toggle();
+        match self.color_mode {
+            ColorMode::Quantile => {
+                self.set_status("Color mode: Quantile (P50/P95/P99)");
+            }
+            ColorMode::Classic => {
+                self.set_status("Color mode: Classic (Fixed thresholds)");
+            }
         }
     }
 
@@ -543,5 +557,31 @@ mod tests {
         assert_eq!(app.modal, ModalState::Info(dir1));
         app.close_modal();
         assert_eq!(app.modal, ModalState::None);
+    }
+
+    #[test]
+    fn test_color_mode_toggle() {
+        let mut app = App::new(PathBuf::from("/tmp"), ScanOptions::default());
+        assert_eq!(app.color_mode, ColorMode::Quantile);
+
+        app.toggle_color_mode();
+        assert_eq!(app.color_mode, ColorMode::Classic);
+        assert!(
+            app.status_message
+                .as_ref()
+                .unwrap()
+                .0
+                .contains("Classic")
+        );
+
+        app.toggle_color_mode();
+        assert_eq!(app.color_mode, ColorMode::Quantile);
+        assert!(
+            app.status_message
+                .as_ref()
+                .unwrap()
+                .0
+                .contains("Quantile")
+        );
     }
 }

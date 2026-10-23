@@ -50,6 +50,7 @@ fn test_one_file_system_option() {
     let options = ScanOptions {
         same_filesystem: true,
         apparent_size_default: false,
+        color_mode: ncdu_rs::format::ColorMode::Quantile,
         num_threads: 2,
     };
 
@@ -95,6 +96,90 @@ fn test_parent_directory_navigation() {
     app.enter_directory();
     assert_eq!(app.current_dir, NodeId::ROOT);
     assert!(!app.active_items.contains(&DirEntry::Parent));
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_color_mode_integration() {
+    let temp_dir = std::env::temp_dir().join("ncdu_rs_color_mode_test");
+    let _ = fs::remove_dir_all(&temp_dir);
+    fs::create_dir_all(&temp_dir).unwrap();
+    fs::write(temp_dir.join("f1.txt"), "hello").unwrap();
+    fs::write(temp_dir.join("f2.txt"), "world 12345").unwrap();
+
+    let options = ScanOptions {
+        same_filesystem: false,
+        apparent_size_default: false,
+        color_mode: ncdu_rs::format::ColorMode::Classic,
+        num_threads: 2,
+    };
+
+    let handle = start_scan(temp_dir.clone(), options.clone());
+    let tree = handle.wait_tree().expect("Tree should be generated");
+
+    let mut app = App::new(temp_dir.clone(), options);
+    app.tree = Some(tree);
+    app.mode = AppMode::Browsing;
+    app.update_active_items();
+
+    assert_eq!(app.color_mode, ncdu_rs::format::ColorMode::Classic);
+    app.toggle_color_mode();
+    assert_eq!(app.color_mode, ncdu_rs::format::ColorMode::Quantile);
+    assert!(app.status_message.as_ref().unwrap().0.contains("Quantile"));
+
+    app.toggle_color_mode();
+    assert_eq!(app.color_mode, ncdu_rs::format::ColorMode::Classic);
+    assert!(app.status_message.as_ref().unwrap().0.contains("Classic"));
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_ui_rendering_and_help_modal() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    let temp_dir = std::env::temp_dir().join("ncdu_rs_ui_render_test");
+    let _ = fs::remove_dir_all(&temp_dir);
+    fs::create_dir_all(&temp_dir).unwrap();
+    fs::write(temp_dir.join("small.txt"), "a").unwrap();
+    fs::write(temp_dir.join("medium.txt"), "bbbbbbbbbb").unwrap();
+    fs::write(temp_dir.join("large.txt"), vec![b'c'; 10000]).unwrap();
+
+    let options = ScanOptions::default();
+    let handle = start_scan(temp_dir.clone(), options.clone());
+    let tree = handle.wait_tree().expect("Tree should be generated");
+
+    let mut app = App::new(temp_dir.clone(), options);
+    app.tree = Some(tree);
+    app.mode = AppMode::Browsing;
+    app.update_active_items();
+
+    let backend = TestBackend::new(120, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+
+    // Draw main browser UI
+    terminal.draw(|f| ncdu_rs::ui::draw(f, &app)).unwrap();
+    let buffer = terminal.backend().buffer();
+    let content = format!("{:?}", buffer);
+
+    // Verify footer does NOT contain [g]Graph
+    assert!(!content.contains("[g]Graph"), "Footer should not contain [g]Graph");
+    // Verify footer contains [?]Help, [s]Sort, [a]Apparent, [q]Quit
+    assert!(content.contains("[?]Help"));
+    assert!(content.contains("[s]Sort"));
+    assert!(content.contains("[a]Apparent"));
+
+    // Open Help Modal and draw
+    app.modal = ncdu_rs::app::ModalState::Help;
+    terminal.draw(|f| ncdu_rs::ui::draw(f, &app)).unwrap();
+    let help_buffer = terminal.backend().buffer();
+    let help_content = format!("{:?}", help_buffer);
+
+    // Verify help modal contains keybinding for color mode and graph cycle
+    assert!(help_content.contains("Toggle color mode"), "Help modal should document color mode toggle");
+    assert!(help_content.contains("Cycle graph mode"), "Help modal should document graph mode cycling");
 
     let _ = fs::remove_dir_all(&temp_dir);
 }

@@ -203,12 +203,12 @@ impl FsTree {
         self.nodes.push(node);
 
         // Link into parent's children list
-        if parent.is_valid() {
-            if let Some(parent_node) = self.nodes.get_mut(parent.0 as usize) {
-                let prev_first = parent_node.first_child;
-                parent_node.first_child = new_id.0;
-                self.nodes[new_id.0 as usize].next_sibling = prev_first;
-            }
+        if parent.is_valid()
+            && let Some(parent_node) = self.nodes.get_mut(parent.0 as usize)
+        {
+            let prev_first = parent_node.first_child;
+            parent_node.first_child = new_id.0;
+            self.nodes[new_id.0 as usize].next_sibling = prev_first;
         }
 
         new_id
@@ -250,11 +250,7 @@ impl FsTree {
 
         let mut full_path = PathBuf::new();
         for comp in components.into_iter().rev() {
-            if full_path.as_os_str().is_empty() {
-                full_path.push(comp);
-            } else {
-                full_path.push(comp);
-            }
+            full_path.push(comp);
         }
         full_path
     }

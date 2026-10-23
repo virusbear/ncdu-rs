@@ -41,8 +41,8 @@ pub fn draw_help_modal(frame: &mut Frame, _app: &App) {
     frame.render_widget(block, area);
 
     let help_items = vec![
-        ("↑ / k / k", "Move cursor up"),
-        ("↓ / j / j", "Move cursor down"),
+        ("↑ / k", "Move cursor up"),
+        ("↓ / j", "Move cursor down"),
         ("Enter / → / l", "Enter directory"),
         ("Backspace / ← / h", "Leave directory (go to parent)"),
         ("Home / g", "Jump to first item"),
@@ -53,7 +53,8 @@ pub fn draw_help_modal(frame: &mut Frame, _app: &App) {
         ("s", "Cycle sort (Disk Size -> Name -> Items -> Apparent)"),
         ("S", "Toggle sort order (Ascending / Descending)"),
         ("a", "Toggle apparent size vs allocated disk usage"),
-        ("g", "Cycle graph mode ([####], ████, Pct+Bar, None)"),
+        ("C", "Toggle color mode (Quantile / Classic thresholds)"),
+        ("c", "Cycle graph mode ([####], ████, Pct+Bar, None)"),
         ("/ or f", "Filter items by name / regex in current view"),
         ("r", "Rescan current directory from disk"),
         ("b", "Spawn subshell ($SHELL) in current directory"),

@@ -5,6 +5,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ncdu_rs::app::{App, AppMode, ModalState};
+use ncdu_rs::format::ColorMode;
 use ncdu_rs::scanner::ScanOptions;
 use ncdu_rs::ui;
 use ratatui::backend::CrosstermBackend;
@@ -33,6 +34,10 @@ struct Cli {
     #[arg(short = 'a', long = "apparent-size")]
     apparent_size: bool,
 
+    /// Color mode for size labels (quantile or classic)
+    #[arg(long = "color-mode", value_enum, default_value_t = ColorMode::Quantile, ignore_case = true)]
+    color_mode: ColorMode,
+
     /// Number of scanner worker threads
     #[arg(short = 't', long = "threads")]
     threads: Option<usize>,
@@ -55,6 +60,7 @@ fn main() -> io::Result<()> {
     let scan_options = ScanOptions {
         same_filesystem: cli.one_file_system,
         apparent_size_default: cli.apparent_size,
+        color_mode: cli.color_mode,
         num_threads: cli.threads.unwrap_or_else(|| num_cpus::get().clamp(2, 16)),
     };
 
@@ -142,9 +148,7 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App)
             }
         } else {
             // Poll timed out
-            if app.mode == AppMode::Scanning {
-                needs_redraw = true;
-            } else if app.status_message.is_some() {
+            if app.mode == AppMode::Scanning || app.status_message.is_some() {
                 needs_redraw = true;
             }
         }
@@ -226,10 +230,10 @@ fn handle_key(
 
     // Scanning mode keys
     if app.mode == AppMode::Scanning {
-        if let KeyCode::Char('q') | KeyCode::Esc = code {
-            if let Some(handle) = &app.scanner_handle {
-                handle.cancel();
-            }
+        if matches!(code, KeyCode::Char('q') | KeyCode::Esc)
+            && let Some(handle) = &app.scanner_handle
+        {
+            handle.cancel();
         }
         return Ok(());
     }
@@ -287,8 +291,15 @@ fn handle_key(
         KeyCode::Char('a') => {
             app.toggle_apparent_size();
         }
+        KeyCode::Char('C') => {
+            app.toggle_color_mode();
+        }
         KeyCode::Char('c') => {
-            app.cycle_graph_mode();
+            if modifiers.contains(KeyModifiers::SHIFT) {
+                app.toggle_color_mode();
+            } else {
+                app.cycle_graph_mode();
+            }
         }
         KeyCode::Char('/') | KeyCode::Char('f') => {
             app.prompt_filter();

@@ -1,3 +1,4 @@
+use crate::format::ColorMode;
 use crate::tree::{FsTree, NodeFlags, NodeId};
 use crossbeam_channel::{Receiver, unbounded};
 use std::collections::HashSet;
@@ -14,6 +15,7 @@ use std::os::unix::fs::MetadataExt;
 pub struct ScanOptions {
     pub same_filesystem: bool,
     pub apparent_size_default: bool,
+    pub color_mode: ColorMode,
     pub num_threads: usize,
 }
 
@@ -22,6 +24,7 @@ impl Default for ScanOptions {
         Self {
             same_filesystem: false,
             apparent_size_default: false,
+            color_mode: ColorMode::default(),
             num_threads: num_cpus::get().clamp(2, 16),
         }
     }
@@ -39,8 +42,8 @@ pub struct ScanStats {
     pub start_time: Instant,
 }
 
-impl ScanStats {
-    pub fn new() -> Self {
+impl Default for ScanStats {
+    fn default() -> Self {
         Self {
             files_count: AtomicU64::new(0),
             dirs_count: AtomicU64::new(1),
@@ -52,6 +55,12 @@ impl ScanStats {
             is_canceled: AtomicBool::new(false),
             start_time: Instant::now(),
         }
+    }
+}
+
+impl ScanStats {
+    pub fn new() -> Self {
+        Self::default()
     }
 
     pub fn set_current_path(&self, path: &str) {
@@ -288,12 +297,15 @@ fn run_scanner(
                     let apparent_size = entry.apparent_size;
 
                     // Deduplicate hardlinks with multiple links
-                    if entry.nlink > 1 && !entry.is_dir && entry.dev != 0 && entry.ino != 0 {
-                        if !seen_hardlinks.insert((entry.dev, entry.ino)) {
-                            // Already counted this inode elsewhere on same device
-                            flags |= NodeFlags::IS_HARDLINK_SHARED;
-                            size = 0; // Don't double count disk allocation
-                        }
+                    if entry.nlink > 1
+                        && !entry.is_dir
+                        && entry.dev != 0
+                        && entry.ino != 0
+                        && !seen_hardlinks.insert((entry.dev, entry.ino))
+                    {
+                        // Already counted this inode elsewhere on same device
+                        flags |= NodeFlags::IS_HARDLINK_SHARED;
+                        size = 0; // Don't double count disk allocation
                     }
 
                     let child_id = tree.add_child(

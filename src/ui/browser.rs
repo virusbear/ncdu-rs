@@ -1,5 +1,5 @@
 use crate::app::{App, DirEntry};
-use crate::format::{format_count, format_size, render_graph_bar};
+use crate::format::{SizeQuantiles, format_count, format_size, render_graph_bar};
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -106,6 +106,18 @@ fn draw_list(frame: &mut Frame, app: &App, area: Rect) {
         .unwrap_or(1)
         .max(1);
 
+    let sizes: Vec<u64> = app
+        .active_items
+        .iter()
+        .filter_map(|&item| match item {
+            DirEntry::Node(id) => tree.get_node(id),
+            DirEntry::Parent => None,
+        })
+        .map(|n| if app.apparent_size_mode { n.apparent_size } else { n.size })
+        .collect();
+
+    let quantiles = SizeQuantiles::from_sizes(sizes);
+
     // Table column widths
     // [flag: 2] [size: 11] [graph: 14] [items: 8] [name: min]
     let header_row = Row::new(vec![
@@ -169,13 +181,7 @@ fn draw_list(frame: &mut Frame, app: &App, area: Rect) {
                             (" ", Style::default().fg(Color::White))
                         };
 
-                        let size_st = if node_size >= 1024 * 1024 * 1024 {
-                            Style::default().fg(Color::LightRed).add_modifier(Modifier::BOLD)
-                        } else if node_size >= 1024 * 1024 * 50 {
-                            Style::default().fg(Color::Yellow)
-                        } else {
-                            Style::default().fg(Color::Green)
-                        };
+                        let size_st = app.color_mode.style_for_size(node_size, &quantiles);
 
                         let items = if node.is_dir() {
                             format_count(node.items)
@@ -313,7 +319,6 @@ fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
             Span::styled("[i]Info ", Style::default().fg(Color::White)),
             Span::styled("[s]Sort ", Style::default().fg(Color::White)),
             Span::styled("[a]Apparent ", Style::default().fg(Color::White)),
-            Span::styled("[g]Graph ", Style::default().fg(Color::White)),
             Span::styled("[/]Filter ", Style::default().fg(Color::White)),
             Span::styled("[b]Shell ", Style::default().fg(Color::White)),
             Span::styled("[q]Quit", Style::default().fg(Color::Yellow)),
